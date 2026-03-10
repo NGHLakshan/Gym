@@ -1,0 +1,66 @@
+Instructions to Add Check In / Check Out Buttons in Excel
+
+Because standard Excel files (.xlsx) cannot contain VBA macros (for security reasons), we generated a standard workbook for you. 
+To add the automated "Check In" and "Check Out" buttons you requested, please follow these simple steps:
+
+1. Open your new `Gym_Management.xlsx` file.
+2. Press `ALT + F11` on your keyboard. This opens the VBA Editor.
+3. In the top menu, click `Insert` -> `Module`. A blank white window will appear.
+4. Copy ALL the code below and paste it into that white window:
+
+' --- START OF COPY ---
+Sub CheckIn()
+    Dim ws As Worksheet
+    Dim lastRow As Long
+    
+    Set ws = ThisWorkbook.Sheets("Attendance")
+    lastRow = ws.Cells(ws.Rows.Count, "A").End(xlUp).Row
+    
+    If ws.Cells(lastRow, 4).Value <> "" Then
+        MsgBox "Cannot Check In. The last row already has a Check In time. Add a new row first.", vbExclamation
+        Exit Sub
+    End If
+    
+    ' Enter current time
+    ws.Cells(lastRow, 4).Value = Time
+    ' Add Date
+    If ws.Cells(lastRow, 1).Value = "" Then
+        ws.Cells(lastRow, 1).Value = Date
+    End If
+    
+    MsgBox "Check In Successful: " & Format(Time, "hh:mm AM/PM"), vbInformation
+End Sub
+
+Sub CheckOut()
+    Dim ws As Worksheet
+    Dim lastRow As Long
+    
+    Set ws = ThisWorkbook.Sheets("Attendance")
+    lastRow = ws.Cells(ws.Rows.Count, "A").End(xlUp).Row
+    
+    If ws.Cells(lastRow, 4).Value = "" Then
+        MsgBox "Cannot Check Out. The last row does not have a Check In time yet.", vbExclamation
+        Exit Sub
+    End If
+    
+    If ws.Cells(lastRow, 5).Value <> "" Then
+        MsgBox "Already Checked Out on this row.", vbExclamation
+        Exit Sub
+    End If
+    
+    ' Enter current time
+    ws.Cells(lastRow, 5).Value = Time
+    
+    MsgBox "Check Out Successful: " & Format(Time, "hh:mm AM/PM"), vbInformation
+End Sub
+' --- END OF COPY ---
+
+5. Close the VBA Editor (click the red X).
+6. Go to the `Attendance` sheet in Excel.
+7. Go to `Insert` -> `Shapes` and draw two rectangles (Buttons). 
+8. Right-click the first rectangle, click `Edit Text` and type `Check In`.
+9. Right-click the second rectangle, click `Edit Text` and type `Check Out`.
+10. Right-click the `Check In` button, select `Assign Macro...`, choose `CheckIn` and click OK.
+11. Right-click the `Check Out` button, select `Assign Macro...`, choose `CheckOut` and click OK.
+
+IMPORTANT: Because this file now has a macro, when you save it, go to File -> Save As, and change the "Save as type" dropdown from `Excel Workbook (*.xlsx)` to `Excel Macro-Enabled Workbook (*.xlsm)`.
