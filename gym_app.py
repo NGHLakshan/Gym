@@ -27,7 +27,6 @@ class App(ctk.CTk):
         super().__init__()
         self.title("Ultimate Fitness Gym — Management")
         self.geometry("1100x680")
-        
         self.minsize(900, 600)
         self.configure(fg_color=BG_COLOR)
 
@@ -102,21 +101,25 @@ class App(ctk.CTk):
         if key == "dashboard":
             self.refresh_dashboard()
 
-    # ─────────────── DASHBOARD PAGE ────────────
     def _page_dashboard(self, root):
-        root.grid_rowconfigure(2, weight=1)
+        root.grid_rowconfigure(0, weight=1)
         root.grid_columnconfigure(0, weight=1)
 
-        # Header
-        ctk.CTkLabel(root, text="Dashboard", font=ctk.CTkFont("Arial", 24, "bold"),
-                     text_color="white").grid(row=0, column=0, sticky="w", padx=30, pady=(25, 5))
-        self.dash_date_lbl = ctk.CTkLabel(root, text="", font=ctk.CTkFont("Arial", 11),
+        # Main scrollable container for dashboard
+        self.dash_scroll = ctk.CTkScrollableFrame(root, fg_color="transparent", corner_radius=0)
+        self.dash_scroll.grid(row=0, column=0, sticky="nsew")
+        self.dash_scroll.grid_columnconfigure(0, weight=1)
+
+        # Header inside scroll
+        ctk.CTkLabel(self.dash_scroll, text="Dashboard", font=ctk.CTkFont("Arial", 24, "bold"),
+                     text_color="white").grid(row=0, column=0, sticky="w", padx=25, pady=(25, 5))
+        self.dash_date_lbl = ctk.CTkLabel(self.dash_scroll, text="", font=ctk.CTkFont("Arial", 11),
                                            text_color="#888")
-        self.dash_date_lbl.grid(row=1, column=0, sticky="w", padx=30, pady=(0, 15))
+        self.dash_date_lbl.grid(row=1, column=0, sticky="w", padx=25, pady=(0, 15))
 
         # Stat cards + chart
-        content = ctk.CTkFrame(root, fg_color="transparent")
-        content.grid(row=2, column=0, sticky="nsew", padx=25)
+        content = ctk.CTkFrame(self.dash_scroll, fg_color="transparent")
+        content.grid(row=2, column=0, sticky="nsew", padx=20)
         content.grid_columnconfigure(0, weight=1)
         content.grid_rowconfigure(1, weight=1)
 
@@ -128,28 +131,57 @@ class App(ctk.CTk):
 
         self._stat_cards = {}
         card_defs = [
-            ("total_members",   "Total Members",  "👥", ACCENT),
-            ("active_members",  "Active Members", "✅", GREEN),
-            ("today_checkins",  "Today Check-Ins","📅", ORANGE),
-            ("monthly_income",  "Monthly Income", "💰", RED),
+            ("total_members",    "Total Members",    "👥", ACCENT),
+            ("active_members",   "Active Members",   "✅",  GREEN),
+            ("inactive_members", "Inactive Members", "🚫", "#888"),
+            ("today_checkins",   "Today Check-Ins",  "📅", ORANGE),
+            ("monthly_income",   "Monthly Income",   "💰", RED),
         ]
+        for i in range(5):
+            cards_row.grid_columnconfigure(i, weight=1)
         for col, (key, title, icon, color) in enumerate(card_defs):
             card = ctk.CTkFrame(cards_row, fg_color=CARD_COLOR, corner_radius=12)
-            card.grid(row=0, column=col, padx=(0 if col == 0 else 12, 0), sticky="ew")
-            ctk.CTkLabel(card, text=icon, font=ctk.CTkFont("Arial", 26)).pack(anchor="w", padx=18, pady=(14, 2))
-            val_lbl = ctk.CTkLabel(card, text="—", font=ctk.CTkFont("Arial", 28, "bold"),
+            card.grid(row=0, column=col, padx=(0 if col == 0 else 8, 0), sticky="ew")
+            ctk.CTkLabel(card, text=icon, font=ctk.CTkFont("Arial", 22)).pack(anchor="w", padx=14, pady=(12, 2))
+            val_lbl = ctk.CTkLabel(card, text="—", font=ctk.CTkFont("Arial", 24, "bold"),
                                    text_color=color)
-            val_lbl.pack(anchor="w", padx=18)
-            ctk.CTkLabel(card, text=title, font=ctk.CTkFont("Arial", 11),
-                         text_color="#888").pack(anchor="w", padx=18, pady=(0, 14))
+            val_lbl.pack(anchor="w", padx=14)
+            ctk.CTkLabel(card, text=title, font=ctk.CTkFont("Arial", 10),
+                         text_color="#888").pack(anchor="w", padx=14, pady=(0, 12))
             self._stat_cards[key] = val_lbl
 
-        # ── chart + patterns in a split row ──
+        # ── chart + right panels in a split row ──
         bottom_row = ctk.CTkFrame(content, fg_color="transparent")
-        bottom_row.grid(row=1, column=0, sticky="nsew", pady=(0, 20))
+        bottom_row.grid(row=1, column=0, sticky="nsew", pady=(0, 8))
         bottom_row.grid_columnconfigure(0, weight=3)
         bottom_row.grid_columnconfigure(1, weight=2)
         bottom_row.grid_rowconfigure(0, weight=1)
+
+        # ── status summary row below charts ──
+        status_row = ctk.CTkFrame(content, fg_color="transparent")
+        status_row.grid(row=2, column=0, sticky="nsew", pady=(0, 16))
+        status_row.grid_columnconfigure(0, weight=1)
+        status_row.grid_columnconfigure(1, weight=1)
+        status_row.grid_rowconfigure(0, weight=1)
+        content.grid_rowconfigure(2, weight=1)
+
+        # Active members list
+        act_frame = ctk.CTkFrame(status_row, fg_color=CARD_COLOR, corner_radius=12)
+        act_frame.grid(row=0, column=0, sticky="nsew", padx=(0, 8))
+        ctk.CTkLabel(act_frame, text="✅ Active Members",
+                     font=ctk.CTkFont("Arial", 13, "bold"),
+                     text_color=GREEN).pack(anchor="w", padx=16, pady=(14, 2))
+        self._active_list_scroll = ctk.CTkScrollableFrame(act_frame, fg_color="transparent", height=150)
+        self._active_list_scroll.pack(fill="both", expand=True, padx=8, pady=(0, 10))
+
+        # Inactive members list
+        inact_frame = ctk.CTkFrame(status_row, fg_color=CARD_COLOR, corner_radius=12)
+        inact_frame.grid(row=0, column=1, sticky="nsew", padx=(8, 0))
+        ctk.CTkLabel(inact_frame, text="🚫 Inactive Members",
+                     font=ctk.CTkFont("Arial", 13, "bold"),
+                     text_color="#888").pack(anchor="w", padx=16, pady=(14, 2))
+        self._inactive_list_scroll = ctk.CTkScrollableFrame(inact_frame, fg_color="transparent", height=150)
+        self._inactive_list_scroll.pack(fill="both", expand=True, padx=8, pady=(0, 10))
 
         chart_frame = ctk.CTkFrame(bottom_row, fg_color=CARD_COLOR, corner_radius=12)
         chart_frame.grid(row=0, column=0, sticky="nsew", padx=(0, 12))
@@ -159,9 +191,28 @@ class App(ctk.CTk):
         self._chart_frame = chart_frame
         self._chart_canvas = None
 
-        # ── attendance patterns panel ──
-        pat_frame = ctk.CTkFrame(bottom_row, fg_color=CARD_COLOR, corner_radius=12)
-        pat_frame.grid(row=0, column=1, sticky="nsew")
+        # ── Dashboard Alerts column (right side) ──
+        alerts_col = ctk.CTkFrame(bottom_row, fg_color="transparent")
+        alerts_col.grid(row=0, column=1, sticky="nsew")
+        alerts_col.grid_rowconfigure(0, weight=1)
+        alerts_col.grid_rowconfigure(1, weight=1)
+        alerts_col.grid_columnconfigure(0, weight=1)
+
+        # ── 1. Payment required panel ──
+        pay_alert_frame = ctk.CTkFrame(alerts_col, fg_color=CARD_COLOR, corner_radius=12)
+        pay_alert_frame.grid(row=0, column=0, sticky="nsew", pady=(0, 6))
+        ctk.CTkLabel(pay_alert_frame, text="💰 Payment Required",
+                     font=ctk.CTkFont("Arial", 13, "bold"),
+                     text_color=RED).pack(anchor="w", padx=16, pady=(16, 2))
+        ctk.CTkLabel(pay_alert_frame, text="3+ visits but no payment",
+                     font=ctk.CTkFont("Arial", 10),
+                     text_color="#888").pack(anchor="w", padx=16, pady=(0, 8))
+        self._pay_alert_scroll = ctk.CTkScrollableFrame(pay_alert_frame, fg_color="transparent")
+        self._pay_alert_scroll.pack(fill="both", expand=True, padx=8, pady=(0, 12))
+
+        # ── 2. attendance patterns panel ──
+        pat_frame = ctk.CTkFrame(alerts_col, fg_color=CARD_COLOR, corner_radius=12)
+        pat_frame.grid(row=1, column=0, sticky="nsew", pady=(6, 0))
         ctk.CTkLabel(pat_frame, text="⚠️ Low-Visit Members",
                      font=ctk.CTkFont("Arial", 13, "bold"),
                      text_color=ORANGE).pack(anchor="w", padx=16, pady=(16, 2))
@@ -183,12 +234,21 @@ class App(ctk.CTk):
             wa  = wb["Attendance"]
             wp  = wb["Payments"]
 
-            total = active = 0
+            total = active = inactive = 0
+            active_members_list   = []
+            inactive_members_list = []
             for r in range(2, wm.max_row + 1):
-                if wm.cell(r, 1).value:
+                m_id   = wm.cell(r, 1).value
+                m_name = wm.cell(r, 2).value
+                m_plan = wm.cell(r, 6).value
+                if m_id:
                     total += 1
                     if wm.cell(r, 8).value == "Active":
                         active += 1
+                        active_members_list.append((m_id, m_name, m_plan))
+                    else:
+                        inactive += 1
+                        inactive_members_list.append((m_id, m_name, m_plan))
 
             today_str = now.strftime("%Y-%m-%d")
             today_count = 0
@@ -200,17 +260,23 @@ class App(ctk.CTk):
 
             # Monthly income from Payments sheet
             month_income = {}
+            # Build set of member IDs who paid this month
+            this_month = now.strftime("%B")
+            paid_this_month = set()
             for r in range(2, wp.max_row + 1):
                 month = wp.cell(r, 6).value
                 amt   = wp.cell(r, 5).value
+                mid_p = wp.cell(r, 2).value
                 if month and isinstance(amt, (int, float)):
                     month_income[month] = month_income.get(month, 0) + amt
+                if month == this_month and mid_p:
+                    paid_this_month.add(str(mid_p))
 
-            this_month = now.strftime("%B")
             monthly_now = month_income.get(this_month, 0)
 
             self._stat_cards["total_members"].configure(text=str(total))
             self._stat_cards["active_members"].configure(text=str(active))
+            self._stat_cards["inactive_members"].configure(text=str(inactive))
             self._stat_cards["today_checkins"].configure(text=str(today_count))
             self._stat_cards["monthly_income"].configure(text=f"Rs {monthly_now:,}")
 
@@ -224,8 +290,10 @@ class App(ctk.CTk):
                 if d and str(d).startswith(this_m) and mid_v:
                     visit_count[mid_v] = visit_count.get(mid_v, 0) + 1
 
-            # Collect active members with ≤ 4 visits (payment-only pattern)
+            # Collect active members with ≤ 4 visits
             low_visit = []
+            # Collect members with ≥ 3 visits but no payment this month
+            payment_pending = []
             for r in range(2, wm.max_row + 1):
                 m_id   = wm.cell(r, 1).value
                 m_name = wm.cell(r, 2).value
@@ -234,10 +302,14 @@ class App(ctk.CTk):
                     visits = visit_count.get(m_id, 0)
                     if visits <= 4:
                         low_visit.append((m_id, m_name, visits))
+                    if visits >= 3 and str(m_id) not in paid_this_month:
+                        payment_pending.append((m_id, m_name, visits))
 
             wb.close()
             self._draw_chart(month_income)
             self._draw_patterns(low_visit)
+            self._draw_payment_alerts(payment_pending)
+            self._draw_member_status(active_members_list, inactive_members_list)
         except Exception as e:
             print("Dashboard refresh error:", e)
 
@@ -275,6 +347,84 @@ class App(ctk.CTk):
         canvas.get_tk_widget().pack(fill="both", expand=True, padx=15, pady=(5, 15))
         self._chart_canvas = canvas
         plt.close(fig)
+
+    def _draw_payment_alerts(self, payment_pending):
+        for w in self._pay_alert_scroll.winfo_children(): w.destroy()
+        if not payment_pending:
+            ctk.CTkLabel(self._pay_alert_scroll, text="All cleared! No pending payments ✅",
+                         text_color=GREEN, font=ctk.CTkFont("Arial", 11)).pack(pady=8)
+            return
+        for mid, name, visits in sorted(payment_pending, key=lambda x: -x[2]):
+            row = ctk.CTkFrame(self._pay_alert_scroll, fg_color="#2a1a1a", corner_radius=8)
+            row.pack(fill="x", pady=3, padx=4)
+            ctk.CTkLabel(row, text=f"{visits}x",
+                         font=ctk.CTkFont("Arial", 13, "bold"),
+                         text_color=RED, width=32).grid(row=0, column=0, padx=8, pady=6)
+            ctk.CTkLabel(row, text=f"{name}",
+                         font=ctk.CTkFont("Arial", 11),
+                         text_color="white", anchor="w").grid(row=0, column=1, padx=4, sticky="w")
+            ctk.CTkLabel(row, text=f"{mid}  •  ⚠️ No payment",
+                         font=ctk.CTkFont("Arial", 9),
+                         text_color="#e87070", anchor="w").grid(row=1, column=1, padx=4, sticky="w", pady=(0, 4))
+            
+            # Action button
+            row.grid_columnconfigure(1, weight=1)
+            ctk.CTkButton(row, text="Pay", width=50, height=22,
+                          fg_color=GREEN, hover_color="#16a34a",
+                          font=ctk.CTkFont("Arial", 10, "bold"),
+                          command=lambda m=mid: self._quick_pay_from_dash(m)).grid(
+                              row=0, rowspan=2, column=2, padx=10, sticky="e")
+
+    def _draw_member_status(self, active_list, inactive_list):
+        # Active panel
+        for w in self._active_list_scroll.winfo_children(): w.destroy()
+        if not active_list:
+            ctk.CTkLabel(self._active_list_scroll, text="No active members",
+                         text_color="#555", font=ctk.CTkFont("Arial", 11)).pack(pady=6)
+        else:
+            for mid, name, plan in active_list:
+                row = ctk.CTkFrame(self._active_list_scroll, fg_color="#162116", corner_radius=7)
+                row.pack(fill="x", pady=2, padx=4)
+                ctk.CTkLabel(row, text="●", text_color=GREEN,
+                             font=ctk.CTkFont("Arial", 11), width=16).grid(row=0, column=0, padx=(8, 4), pady=5)
+                ctk.CTkLabel(row, text=str(name), text_color="white",
+                             font=ctk.CTkFont("Arial", 11), anchor="w").grid(row=0, column=1, sticky="w")
+                ctk.CTkLabel(row, text=f"{mid}  •  {plan or '—'}",
+                             text_color="#5a8f5a", font=ctk.CTkFont("Arial", 9),
+                             anchor="w").grid(row=1, column=1, sticky="w", pady=(0, 4))
+
+        # Inactive panel
+        for w in self._inactive_list_scroll.winfo_children(): w.destroy()
+        if not inactive_list:
+            ctk.CTkLabel(self._inactive_list_scroll, text="No inactive members",
+                         text_color="#555", font=ctk.CTkFont("Arial", 11)).pack(pady=6)
+        else:
+            for mid, name, plan in inactive_list:
+                row = ctk.CTkFrame(self._inactive_list_scroll, fg_color="#252525", corner_radius=7)
+                row.pack(fill="x", pady=2, padx=4)
+                ctk.CTkLabel(row, text="●", text_color="#555",
+                             font=ctk.CTkFont("Arial", 11), width=16).grid(row=0, column=0, padx=(8, 4), pady=5)
+                ctk.CTkLabel(row, text=str(name), text_color="#888",
+                             font=ctk.CTkFont("Arial", 11), anchor="w").grid(row=0, column=1, sticky="w")
+                ctk.CTkLabel(row, text=f"{mid}  •  {plan or '—'}",
+                             text_color="#555", font=ctk.CTkFont("Arial", 9),
+                             anchor="w").grid(row=1, column=1, sticky="w", pady=(0, 4))
+
+    def _quick_pay_from_dash(self, mid):
+        self.show_page("payments")
+        self.pay_vars["mid"].set(mid)
+        # Pre-fill amount by looking up member fee
+        if os.path.exists(EXCEL_FILE):
+            try:
+                wb = openpyxl.load_workbook(EXCEL_FILE, data_only=True)
+                ws = wb["Members"]
+                for r in range(2, ws.max_row + 1):
+                    if str(ws.cell(r, 1).value) == mid:
+                        fee = ws.cell(r, 7).value
+                        if fee: self.pay_vars["amt"].set(str(fee))
+                        break
+                wb.close()
+            except: pass
 
     def _draw_patterns(self, low_visit):
         for w in self._pattern_scroll.winfo_children(): w.destroy()
@@ -363,11 +513,12 @@ class App(ctk.CTk):
             now   = datetime.datetime.now()
             today = now.strftime("%Y-%m-%d")
 
-            for r in range(ws.max_row, 1, -1):
+            # Check if already visited today
+            for r in range(2, ws.max_row + 1):
                 d = ws.cell(r, 1).value
                 if isinstance(d, datetime.datetime): d = d.strftime("%Y-%m-%d")
-                if str(d) == today and ws.cell(r, 2).value == mid and ws.cell(r, 5).value is None:
-                    self._set_attn_status(f"⚠️  {name} is already checked in!", ORANGE)
+                if str(d) == today and ws.cell(r, 2).value == mid:
+                    self._set_attn_status(f"⚠️  {name} has already visited today!", ORANGE)
                     wb.close(); return
 
             nr = ws.max_row + 1
@@ -376,7 +527,32 @@ class App(ctk.CTk):
             ws.cell(nr, 6).number_format = '[h]:mm'
 
             wb.save(EXCEL_FILE)
-            self._set_attn_status(f"✅  {name} checked in at {now.strftime('%I:%M %p')}", GREEN)
+            
+            # Check for 3+ visits and no payment (Real-time alert)
+            visits = 0
+            this_m = now.strftime("%Y-%m")
+            for r in range(2, ws.max_row + 1):
+                d = ws.cell(r, 1).value
+                if isinstance(d, datetime.datetime): d = d.strftime("%Y-%m-%d")
+                if str(d).startswith(this_m) and ws.cell(r, 2).value == mid:
+                    visits += 1
+            
+            this_month_name = now.strftime("%B")
+            paid = False
+            wp = wb["Payments"]
+            for r in range(2, wp.max_row + 1):
+                if str(wp.cell(r, 2).value) == mid and wp.cell(r, 6).value == this_month_name:
+                    paid = True
+                    break
+            
+            msg = f"✅  {name} checked in at {now.strftime('%I:%M %p')}"
+            if visits >= 3 and not paid:
+                msg += f"\n⚠️  PAYMENT REQUIRED: {visits} visits this month!"
+                self._set_attn_status(msg, RED)
+                messagebox.showwarning("Payment Alert", f"{name} has {visits} visits this month but has not paid for {this_month_name}!")
+            else:
+                self._set_attn_status(msg, GREEN)
+
             self.attn_id_var.set("")
             self._refresh_log()
         except Exception as ex:
@@ -407,7 +583,32 @@ class App(ctk.CTk):
 
             if done:
                 wb.save(EXCEL_FILE)
-                self._set_attn_status(f"🚪  {name} checked out at {now.strftime('%I:%M %p')}", ACCENT)
+                
+                # Check for 3+ visits and no payment (Real-time alert)
+                visits = 0
+                this_m = now.strftime("%Y-%m")
+                for r in range(2, ws.max_row + 1):
+                    d = ws.cell(r, 1).value
+                    if isinstance(d, datetime.datetime): d = d.strftime("%Y-%m-%d")
+                    if str(d).startswith(this_m) and ws.cell(r, 2).value == mid:
+                        visits += 1
+                
+                this_month_name = now.strftime("%B")
+                paid = False
+                wp = wb["Payments"]
+                for r in range(2, wp.max_row + 1):
+                    if str(wp.cell(r, 2).value) == mid and wp.cell(r, 6).value == this_month_name:
+                        paid = True
+                        break
+
+                msg = f"🚪  {name} checked out at {now.strftime('%I:%M %p')}"
+                if visits >= 3 and not paid:
+                    msg += f"\n⚠️  PAYMENT REQUIRED: {visits} visits this month!"
+                    self._set_attn_status(msg, RED)
+                    messagebox.showwarning("Payment Alert", f"{name} has {visits} visits this month but has not paid for {this_month_name}!")
+                else:
+                    self._set_attn_status(msg, ACCENT)
+
                 self.attn_id_var.set("")
                 self._refresh_log()
             else:
@@ -575,7 +776,7 @@ class App(ctk.CTk):
         try:
             wb   = openpyxl.load_workbook(EXCEL_FILE, data_only=True)
             ws   = wb["Members"]
-            vals = [ws.cell(row_num, c).value for c in range(1, 9)]
+            vals = [ws.cell(row_num, c).value for c in range(1, 12)]
             wb.close()
         except Exception as ex:
             messagebox.showerror("Error", str(ex)); return
@@ -593,10 +794,18 @@ class App(ctk.CTk):
         sf.pack(fill="both", expand=True, padx=20, pady=(0, 10))
 
         fields = {}
-        for label, key, idx in [("Name","name",1),("Phone","phone",2),("Fee (Rs)","fee",6)]:
+        items = [
+            ("Name",        "name",    1),
+            ("Phone",       "phone",   2),
+            ("Fee (Rs)",    "fee",     6),
+            ("Height (cm)", "height",  8),
+            ("Weight (kg)", "weight",  9),
+            ("Address",     "address", 10)
+        ]
+        for label, key, idx in items:
             ctk.CTkLabel(sf, text=label, text_color="#aaa",
                          font=ctk.CTkFont("Arial", 12)).pack(anchor="w", padx=16, pady=(10, 2))
-            v = ctk.StringVar(value=str(vals[idx] or ""))
+            v = ctk.StringVar(value=str(vals[idx] if vals[idx] is not None else ""))
             ctk.CTkEntry(sf, textvariable=v, width=340, height=34).pack(padx=16)
             fields[key] = v
 
@@ -628,6 +837,9 @@ class App(ctk.CTk):
                 ws.cell(row_num, 6).value = plan_v.get()
                 ws.cell(row_num, 7).value = int(fields["fee"].get() or 0)
                 ws.cell(row_num, 8).value = status_v.get()
+                ws.cell(row_num, 9).value  = fields["height"].get()
+                ws.cell(row_num, 10).value = fields["weight"].get()
+                ws.cell(row_num, 11).value = fields["address"].get()
                 wb.save(EXCEL_FILE)
                 self._refresh_member_list()
                 err_lbl.configure(text="✅ Saved!", text_color=GREEN)
@@ -637,6 +849,23 @@ class App(ctk.CTk):
 
         ctk.CTkButton(win, text="Save Changes", command=save_edit,
                       height=38, fg_color=ACCENT, corner_radius=9).pack(pady=6)
+
+    def _get_next_member_id(self):
+        try:
+            if not os.path.exists(EXCEL_FILE): return "M001"
+            wb = openpyxl.load_workbook(EXCEL_FILE, data_only=True)
+            ws = wb["Members"]
+            last = "M000"
+            for r in range(2, ws.max_row + 1):
+                v = ws.cell(r, 1).value
+                if v and str(v).startswith("M"):
+                    try:
+                        if str(v) > last: last = str(v)
+                    except: pass
+            wb.close()
+            return f"M{int(last[1:]) + 1:03d}"
+        except:
+            return "M001"
 
     def _open_new_member(self):
         win = ctk.CTkToplevel(self)
@@ -654,10 +883,22 @@ class App(ctk.CTk):
         sf.pack(fill="both", expand=True, padx=20, pady=(0, 8))
 
         fields = {}
+        # Auto-generated ID
+        new_id_val = self._get_next_member_id()
+        ctk.CTkLabel(sf, text="Member ID (Auto)", text_color=ACCENT,
+                     font=ctk.CTkFont("Arial", 12, "bold")).pack(anchor="w", padx=18, pady=(14, 2))
+        id_v = ctk.StringVar(value=new_id_val)
+        id_entry = ctk.CTkEntry(sf, textvariable=id_v, width=360, height=36, state="disabled")
+        id_entry.pack(padx=18)
+        fields["mid"] = id_v
+
         for label, key, default in [
             ("Full Name *", "name",  ""),
             ("Phone",       "phone", ""),
-            ("Fee (Rs)",    "fee",   "4000"),
+            ("Fee (Rs)",    "fee",   "2000"),
+            ("Height (cm)", "height", ""),
+            ("Weight (kg)", "weight", ""),
+            ("Address",     "address", ""),
         ]:
             ctk.CTkLabel(sf, text=label, text_color="#aaa",
                          font=ctk.CTkFont("Arial", 12)).pack(anchor="w", padx=18, pady=(14, 2))
@@ -681,7 +922,7 @@ class App(ctk.CTk):
                      font=ctk.CTkFont("Arial", 12)).pack(anchor="w", padx=18, pady=(14, 2))
         notes_v = ctk.StringVar()
         ctk.CTkEntry(sf, textvariable=notes_v, width=360, height=36,
-                     placeholder_text="e.g. referred by Kasun").pack(padx=18, pady=(0, 18))
+                     placeholder_text="Any extra info...").pack(padx=18, pady=(0, 18))
 
         status_lbl = ctk.CTkLabel(win, text="", font=ctk.CTkFont("Arial", 11))
         status_lbl.pack(pady=4)
@@ -693,14 +934,11 @@ class App(ctk.CTk):
             try:
                 wb = openpyxl.load_workbook(EXCEL_FILE)
                 ws = wb["Members"]
-                last = "M000"
-                for r in range(2, ws.max_row + 1):
-                    v = ws.cell(r, 1).value
-                    if v and str(v) > last: last = str(v)
-                new_id = f"M{int(last[1:]) + 1:03d}"
+                new_id = fields["mid"].get()
                 ws.append([new_id, name, fields["phone"].get(), gender_v.get(),
                            datetime.datetime.now().strftime("%Y-%m-%d"),
-                           plan_v.get(), int(fields["fee"].get() or 0), "Active"])
+                           plan_v.get(), int(fields["fee"].get() or 0), "Active",
+                           fields["height"].get(), fields["weight"].get(), fields["address"].get()])
                 wb.save(EXCEL_FILE)
                 self._refresh_member_list()
                 status_lbl.configure(text=f"✅ Registered as {new_id}", text_color=GREEN)
@@ -820,8 +1058,25 @@ class App(ctk.CTk):
     def ensure_excel(self):
         if not os.path.exists(EXCEL_FILE):
             messagebox.showerror("Excel Not Found",
-                                 f"'{EXCEL_FILE}' was not found in the Gym folder.\n"
+                                 f"'{EXCEL_FILE}' was not found.\n"
                                  "Please run generate_gym_excel.py first.")
+            return
+
+        try:
+            wb = openpyxl.load_workbook(EXCEL_FILE)
+            ws = wb["Members"]
+            # Check if new headers are missing
+            headers = [ws.cell(1, c).value for c in range(1, 12)]
+            new_headers = ["Height (cm)", "Weight (kg)", "Address"]
+            if ws.cell(1, 9).value != new_headers[0]:
+                for i, h in enumerate(new_headers):
+                    cell = ws.cell(1, 9 + i)
+                    cell.value = h
+                    cell.font = openpyxl.styles.Font(bold=True)
+                wb.save(EXCEL_FILE)
+            wb.close()
+        except Exception as e:
+            print("Migration Error:", e)
 
 
 if __name__ == "__main__":

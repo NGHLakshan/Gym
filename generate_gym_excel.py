@@ -16,7 +16,7 @@ wb.remove(wb.active) # Remove default sheet
 
 # 1. Members
 ws_members = wb.create_sheet("Members")
-headers1 = ["Member ID", "Name", "Phone", "Gender", "Join Date", "Membership Plan", "Monthly Fee", "Status"]
+headers1 = ["Member ID", "Name", "Phone", "Gender", "Join Date", "Membership Plan", "Monthly Fee", "Status", "Height (cm)", "Weight (kg)", "Address"]
 ws_members.append(headers1)
 for col in range(1, len(headers1) + 1):
     ws_members.cell(row=1, column=col).font = Font(bold=True)
@@ -28,9 +28,9 @@ ws_members.add_data_validation(dv_status)
 dv_plan.add("F2:F1000")
 dv_status.add("H2:H1000")
 
-ws_members.append(["M001", "Kasun Perera", "077xxxxxxx", "Male", "2026-03-10", "Monthly", 4000, "Active"])
-ws_members.append(["M015", "Nimal Silva", "071xxxxxxx", "Male", "2026-03-12", "Monthly", 4000, "Inactive"])
-ws_members.append(["M002", "Saman Kumara", "072xxxxxxx", "Male", "2026-03-15", "Annual", 40000, "Active"])
+ws_members.append(["M001", "Kasun Perera", "077xxxxxxx", "Male", "2026-03-10", "Monthly", 4000, "Active", 175, 70, "123 Main St, Kandy"])
+ws_members.append(["M015", "Nimal Silva", "071xxxxxxx", "Male", "2026-03-12", "Monthly", 4000, "Inactive", 180, 85, "456 Park Rd, Galle"])
+ws_members.append(["M002", "Saman Kumara", "072xxxxxxx", "Male", "2026-03-15", "Annual", 40000, "Active", 168, 65, "789 Lake Rd, Colombo"])
 
 # 2. Attendance
 ws_attendance = wb.create_sheet("Attendance")
