@@ -59,6 +59,7 @@ class App(ctk.CTk):
             ("✅  Attendance",  "attendance"),
             ("👤  Members",     "members"),
             ("💰  Payments",    "payments"),
+            ("🕒  History",     "history"),
         ]
         for r, (label, key) in enumerate(pages, start=3):
             btn = ctk.CTkButton(sb, text=label, anchor="w",
@@ -86,6 +87,7 @@ class App(ctk.CTk):
             ("attendance", self._page_attendance),
             ("members",    self._page_members),
             ("payments",   self._page_payments),
+            ("history",    self._page_history),
         ]:
             frame = ctk.CTkFrame(self.main, fg_color=BG_COLOR, corner_radius=0)
             frame.grid(row=0, column=0, sticky="nsew")
@@ -1053,6 +1055,187 @@ class App(ctk.CTk):
                                  text_color=color, width=w, anchor="w").grid(row=0, column=i, padx=6, pady=4)
         except Exception as ex:
             ctk.CTkLabel(self._pay_history_frame, text=f"Error: {ex}", text_color=RED).pack()
+
+    # ─────────────── HISTORY PAGE ──────────────
+    def _page_history(self, root):
+        root.grid_columnconfigure(0, weight=1)
+        root.grid_rowconfigure(2, weight=1)
+
+        # Header & Search
+        top = ctk.CTkFrame(root, fg_color="transparent")
+        top.grid(row=0, column=0, sticky="ew", padx=30, pady=(25, 10))
+        top.grid_columnconfigure(0, weight=1)
+
+        ctk.CTkLabel(top, text="Member History", font=ctk.CTkFont("Arial", 24, "bold"),
+                     text_color="white").grid(row=0, column=0, sticky="w")
+
+        search_frame = ctk.CTkFrame(top, fg_color=CARD_COLOR, corner_radius=10)
+        search_frame.grid(row=0, column=1, sticky="e")
+        
+        self.hist_mid_var = ctk.StringVar()
+        ctk.CTkEntry(search_frame, textvariable=self.hist_mid_var, placeholder_text="M001",
+                     width=100, height=32, corner_radius=6).pack(side="left", padx=(10, 5), pady=8)
+        
+        months = ["January", "February", "March", "April", "May", "June", 
+                  "July", "August", "September", "October", "November", "December"]
+        self.hist_month_var = ctk.StringVar(value=datetime.datetime.now().strftime("%B"))
+        ctk.CTkOptionMenu(search_frame, values=months, variable=self.hist_month_var,
+                          width=120, height=32, corner_radius=6).pack(side="left", padx=5)
+        
+        self.hist_year_var = ctk.StringVar(value=str(datetime.datetime.now().year))
+        ctk.CTkOptionMenu(search_frame, values=[str(y) for y in range(2024, 2030)], 
+                          variable=self.hist_year_var, width=80, height=32, 
+                          corner_radius=6).pack(side="left", padx=5)
+
+        ctk.CTkButton(search_frame, text="🔍 Search", width=90, height=32, corner_radius=6,
+                      fg_color=ACCENT, hover_color="#2563eb",
+                      command=self.refresh_history).pack(side="left", padx=(5, 10))
+
+        self.hist_status = ctk.CTkLabel(top, text="", font=ctk.CTkFont("Arial", 11))
+        self.hist_status.grid(row=1, column=0, columnspan=2, sticky="w", pady=(5, 0))
+
+        # Stats row
+        stats_frame = ctk.CTkFrame(root, fg_color="transparent")
+        stats_frame.grid(row=1, column=0, sticky="ew", padx=30, pady=10)
+        for i in range(3): stats_frame.grid_columnconfigure(i, weight=1)
+
+        self._hist_stats = {}
+        sdefs = [("visits",   "Total Visits",   "📅", ACCENT),
+                 ("duration", "Avg. Duration",  "⏱", GREEN),
+                 ("status",   "Payment Status", "💰", ORANGE)]
+        for i, (key, title, icon, color) in enumerate(sdefs):
+            f = ctk.CTkFrame(stats_frame, fg_color=CARD_COLOR, corner_radius=12)
+            f.grid(row=0, column=i, padx=(0 if i==0 else 8, 0 if i==2 else 8), sticky="ew")
+            ctk.CTkLabel(f, text=f"{icon} {title}", font=ctk.CTkFont("Arial", 11),
+                         text_color="#888").pack(anchor="w", padx=15, pady=(12, 2))
+            lbl = ctk.CTkLabel(f, text="—", font=ctk.CTkFont("Arial", 22, "bold"), text_color=color)
+            lbl.pack(anchor="w", padx=15, pady=(0, 12))
+            self._hist_stats[key] = lbl
+
+        # Main content (Logs)
+        content = ctk.CTkFrame(root, fg_color="transparent")
+        content.grid(row=2, column=0, sticky="nsew", padx=30, pady=(10, 20))
+        content.grid_columnconfigure(0, weight=2) # Attendance
+        content.grid_columnconfigure(1, weight=1) # Payments
+        content.grid_rowconfigure(0, weight=1)
+
+        # Attendance Log
+        attn_frame = ctk.CTkFrame(content, fg_color=CARD_COLOR, corner_radius=12)
+        attn_frame.grid(row=0, column=0, sticky="nsew", padx=(0, 10))
+        ctk.CTkLabel(attn_frame, text="Attendance Log", font=ctk.CTkFont("Arial", 14, "bold"),
+                     text_color="white").pack(anchor="w", padx=20, pady=(15, 5))
+        self._hist_attn_scroll = ctk.CTkScrollableFrame(attn_frame, fg_color="transparent")
+        self._hist_attn_scroll.pack(fill="both", expand=True, padx=10, pady=(0, 15))
+
+        # Member Payments Log
+        pay_frame = ctk.CTkFrame(content, fg_color=CARD_COLOR, corner_radius=12)
+        pay_frame.grid(row=0, column=1, sticky="nsew", padx=(10, 0))
+        ctk.CTkLabel(pay_frame, text="Recent Payments", font=ctk.CTkFont("Arial", 14, "bold"),
+                     text_color="white").pack(anchor="w", padx=20, pady=(15, 5))
+        self._hist_pay_scroll = ctk.CTkScrollableFrame(pay_frame, fg_color="transparent")
+        self._hist_pay_scroll.pack(fill="both", expand=True, padx=10, pady=(0, 15))
+
+    def refresh_history(self):
+        self.hist_status.configure(text="")
+        mid = self.hist_mid_var.get().strip().upper()
+        if not mid:
+            self.hist_status.configure(text="Please enter a Member ID", text_color=RED)
+            return
+        month_name = self.hist_month_var.get()
+        year = self.hist_year_var.get()
+        month_idx = ["January", "February", "March", "April", "May", "June", 
+                     "July", "August", "September", "October", "November", "December"].index(month_name) + 1
+        month_prefix = f"{year}-{month_idx:02d}"
+
+        if not os.path.exists(EXCEL_FILE): return
+        try:
+            wb = openpyxl.load_workbook(EXCEL_FILE, data_only=True)
+            name = self._get_name(mid, wb)
+            if not name:
+                self.hist_status.configure(text=f"Member '{mid}' not found", text_color=RED)
+                wb.close(); return
+            
+            self.hist_status.configure(text=f"Showing history for: {name}", text_color=ACCENT)
+            
+            wa = wb["Attendance"]
+            wp = wb["Payments"]
+
+            # Filter data
+            member_attn = []
+            total_dur = datetime.timedelta()
+            dur_count = 0
+            
+            for r in range(2, wa.max_row + 1):
+                d   = wa.cell(r, 1).value
+                mid_v = wa.cell(r, 2).value
+                if mid_v == mid:
+                    if isinstance(d, datetime.datetime): d_str = d.strftime("%Y-%m-%d")
+                    else: d_str = str(d)
+                    
+                    if d_str.startswith(month_prefix):
+                        ci = wa.cell(r, 4).value
+                        co = wa.cell(r, 5).value
+                        dur = wa.cell(r, 6).value
+                        member_attn.append((d_str, ci, co, dur))
+                        if isinstance(dur, datetime.time):
+                            td = datetime.timedelta(hours=dur.hour, minutes=dur.minute)
+                            total_dur += td
+                            dur_count += 1
+
+            # Payments
+            member_pays = []
+            paid_status = "Not Paid"
+            for r in range(2, wp.max_row+1):
+                if str(wp.cell(r, 2).value) == mid:
+                    m = wp.cell(r, 6).value
+                    if m == month_name: paid_status = "Paid ✅"
+                    member_pays.append((wp.cell(r, 4).value, wp.cell(r, 5).value, m))
+
+            wb.close()
+
+            # Update Stats
+            self._hist_stats["visits"].configure(text=str(len(member_attn)))
+            if dur_count > 0:
+                avg_sec = total_dur.total_seconds() / dur_count
+                avg_min = int(avg_sec // 60)
+                self._hist_stats["duration"].configure(text=f"{avg_min // 60}h {avg_min % 60}m")
+            else:
+                self._hist_stats["duration"].configure(text="0h 0m")
+            
+            self._hist_stats["status"].configure(text=paid_status, 
+                                                 text_color=GREEN if "Paid" in paid_status else RED)
+
+            # Update Tables
+            for w in self._hist_attn_scroll.winfo_children(): w.destroy()
+            header = ctk.CTkFrame(self._hist_attn_scroll, fg_color="#252c3a", corner_radius=6)
+            header.pack(fill="x", pady=(0, 5))
+            for i, h in enumerate(["Date", "In", "Out", "Dur"]):
+                ctk.CTkLabel(header, text=h, font=ctk.CTkFont("Arial", 10, "bold"), 
+                             width=80 if i==0 else 60).pack(side="left", padx=5)
+
+            for d, ci, co, dur in reversed(member_attn):
+                row = ctk.CTkFrame(self._hist_attn_scroll, fg_color="transparent")
+                row.pack(fill="x", pady=1)
+                def f_t(t): 
+                    if isinstance(t, datetime.time): return t.strftime("%I:%M%p")
+                    return str(t) if t else "—"
+                
+                ctk.CTkLabel(row, text=d[5:], width=80).pack(side="left", padx=5)
+                ctk.CTkLabel(row, text=f_t(ci), width=60).pack(side="left", padx=5)
+                ctk.CTkLabel(row, text=f_t(co), width=60).pack(side="left", padx=5)
+                ctk.CTkLabel(row, text=f_t(dur), width=60, text_color=ACCENT).pack(side="left", padx=5)
+
+            for w in self._hist_pay_scroll.winfo_children(): w.destroy()
+            for date, amt, mon in reversed(member_pays):
+                prow = ctk.CTkFrame(self._hist_pay_scroll, fg_color="#1c2533", corner_radius=8)
+                prow.pack(fill="x", pady=2, padx=2)
+                ctk.CTkLabel(prow, text=f"Rs {amt:,}", font=ctk.CTkFont("Arial", 12, "bold"), 
+                             text_color=GREEN).pack(side="top", anchor="w", padx=10, pady=(5, 0))
+                ctk.CTkLabel(prow, text=f"{mon}  •  {date}", font=ctk.CTkFont("Arial", 10), 
+                             text_color="#888").pack(side="top", anchor="w", padx=10, pady=(0, 5))
+
+        except Exception as e:
+            print("History refresh error:", e)
 
     # ─────────────── util ──────────────────────
     def ensure_excel(self):
